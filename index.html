@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Flores Amarillas</title>
+    <style>
+        :root {
+            --primary: #FFD700;
+            --bg-color: #080808;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: var(--bg-color);
+            font-family: 'Arial Black', sans-serif;
+            user-select: none;
+            touch-action: none;
+        }
+
+        #canvas1 {
+            display: block;
+            position: absolute;
+            top: 0;
+            left: 0;
+        }
+
+        #ui {
+            position: absolute;
+            bottom: 8%;
+            left: 50%;
+            transform: translateX(-50%);
+            text-align: center;
+            pointer-events: none;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 10px 20px;
+            border-radius: 50px;
+            border: 1px solid var(--primary);
+            z-index: 10;
+        }
+
+        #ui h2 {
+            margin: 0;
+            font-size: 1rem;
+            color: var(--primary);
+            text-transform: uppercase;
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="canvas1"></canvas>
+
+    <div id="ui">
+        <h2>🌻 Toca para mover las flores 🌻</h2>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('canvas1');
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        
+        let particleArray = [];
+        const mouse = { x: null, y: null, radius: 70 };
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            init(); 
+        }
+
+        window.addEventListener('resize', resizeCanvas);
+        
+        const handleInteraction = (e) => {
+            const pos = e.touches ? e.touches[0] : e;
+            mouse.x = pos.clientX;
+            mouse.y = pos.clientY;
+        };
+
+        window.addEventListener('mousemove', handleInteraction);
+        window.addEventListener('touchmove', handleInteraction);
+        window.addEventListener('touchend', () => { mouse.x = null; mouse.y = null; });
+
+        class Particle {
+            constructor(x, y, size) {
+                this.x = x; // Ahora aparecen directamente en su sitio para que sea legible al instante
+                this.y = y;
+                this.baseX = x;
+                this.baseY = y;
+                this.size = size;
+                this.density = (Math.random() * 25) + 5;
+                this.emojis = ['🌻', '🌼'];
+                this.char = this.emojis[Math.floor(Math.random() * this.emojis.length)];
+            }
+
+            draw() {
+                ctx.font = `${this.size}px serif`;
+                ctx.fillText(this.char, this.x - this.size/2, this.y + this.size/2);
+            }
+
+            update() {
+                let dx = mouse.x - this.x;
+                let dy = mouse.y - this.y;
+                let distance = Math.sqrt(dx * dx + dy * dy);
+                
+                if (distance < mouse.radius) {
+                    let forceDirectionX = dx / distance;
+                    let forceDirectionY = dy / distance;
+                    let force = (mouse.radius - distance) / mouse.radius;
+                    this.x -= forceDirectionX * force * this.density;
+                    this.y -= forceDirectionY * force * this.density;
+                } else {
+                    if (this.x !== this.baseX) {
+                        this.x -= (this.x - this.baseX) / 10;
+                    }
+                    if (this.y !== this.baseY) {
+                        this.y -= (this.y - this.baseY) / 10;
+                    }
+                }
+            }
+        }
+
+        function init() {
+            particleArray = [];
+            const text = "Te amo";
+            
+            // Usamos una fuente muy gruesa (Arial Black) para mejor legibilidad
+            const fontSize = Math.min(canvas.width / 4, 120); 
+            ctx.font = `bold ${fontSize}px "Arial Black", sans-serif`;
+            
+            const textMetrics = ctx.measureText(text);
+            const textWidth = Math.ceil(textMetrics.width);
+            const textHeight = fontSize * 1.2;
+
+            // Dibujo temporal para escaneo
+            ctx.fillStyle = 'white';
+            ctx.textBaseline = 'middle';
+            ctx.textAlign = 'center';
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.fillText(text, canvas.width / 2, canvas.height / 2);
+
+            const scanX = (canvas.width / 2) - (textWidth / 2);
+            const scanY = (canvas.height / 2) - (textHeight / 2);
+            const imageData = ctx.getImageData(scanX, scanY, textWidth, textHeight);
+            
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // REDUCCIÓN DEL GAP: Ahora hay más flores y están más juntas
+            const gap = window.innerWidth < 600 ? 5 : 6; 
+            const pSize = window.innerWidth < 600 ? 12 : 15;
+
+            for (let y = 0; y < textHeight; y += gap) {
+                for (let x = 0; x < textWidth; x += gap) {
+                    if (imageData.data[((y * textWidth + x) * 4) + 3] > 128) {
+                        particleArray.push(new Particle(scanX + x, scanY + y, pSize));
+                    }
+                }
+            }
+        }
+
+        function animate() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            for (let i = 0; i < particleArray.length; i++) {
+                particleArray[i].update();
+                particleArray[i].draw();
+            }
+            requestAnimationFrame(animate);
+        }
+
+        resizeCanvas();
+        animate();
+    </script>
+</body>
+</html>
